@@ -1,0 +1,20 @@
+# FraudGuard serving / CI runtime dependencies (CPU-only).
+#
+# requirements.txt pins torch==2.7.1+cu118 for local GPU *training*. The
+# serving container and the CI runner are both CPU-only (inference loads with
+# map_location="cpu"), so they use this leaner file instead and avoid pulling
+# the ~2 GB CUDA wheel. Install with:
+#   pip install -r requirements-serving.txt
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# === Model runtime ===
+torch==2.7.1+cpu
+torch-geometric==2.8.0
+numpy==2.4.6
+pandas==2.2.3
+pyarrow==18.1.0
+
+# === API ===
+fastapi==0.139.0
+uvicorn[standard]==0.50.0
+pydantic==2.13.4

@@ -1,0 +1,38 @@
+# Keep the build context small. The Dockerfile COPYs only the four model
+# artifacts it needs by explicit path, so broad data/ excludes below are safe.
+
+# Python / env
+venv/
+env/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# VCS & tooling
+.git/
+.github/
+.pytest_cache/
+.ruff_cache/
+.pre-commit-config.yaml
+
+# Not needed at runtime
+tests/
+notebooks/
+docs/
+dashboard/
+learning_scratch/
+scripts/
+results/
+*.md
+!README.md
+
+# Data — exclude everything, then re-include only the four artifacts the
+# Dockerfile COPYs (last-match-wins; a COPY cannot reach an excluded path).
+data/
+!data/processed/graph/hetero_data.pt
+!data/processed/graph/hetero_gat_best.pt
+!data/processed/graph/account_id_map.parquet
+!data/processed/paysim_200k_features.parquet

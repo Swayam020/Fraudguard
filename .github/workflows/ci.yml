@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies (CPU-only)
+        run: |
+          python -m pip install --upgrade pip
+          # CPU serving runtime (torch, PyG, API) — avoids the cu118 wheel.
+          pip install -r requirements-serving.txt
+          # Package under test (deps already installed above).
+          pip install --no-deps -e .
+          # Baseline/data-pipeline deps some test modules import transitively.
+          pip install scikit-learn==1.6.1 xgboost==2.1.3 imbalanced-learn==0.13.0
+          # Lint + test tooling, pinned to the pre-commit revisions.
+          pip install pytest==8.3.4 ruff==0.4.10 black==24.4.2
+
+      - name: Ruff lint
+        run: ruff check src tests
+
+      - name: Black format check
+        run: black --check src tests
+
+      - name: Pytest
+        # Artifact-heavy tests skip in CI (model .pt/.parquet files are
+        # gitignored and absent from a fresh checkout); unit tests still run.
+        run: pytest -q
