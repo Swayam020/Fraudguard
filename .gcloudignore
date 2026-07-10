@@ -1,0 +1,46 @@
+# What NOT to upload to Cloud Build when running `gcloud run deploy --source .`.
+#
+# IMPORTANT: the presence of this file means gcloud IGNORES .gitignore for
+# upload decisions. That is deliberate — the 4 model artifacts under data/ are
+# gitignored but MUST be uploaded so the Dockerfile can COPY them. This file
+# whitelists exactly those 4 and excludes everything else heavy.
+#
+# (The Docker build itself still applies .dockerignore on top of this.)
+
+.git/
+.github/
+.superpowers/
+
+# Python / env
+venv/
+env/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Not needed to build/run the API image
+tests/
+notebooks/
+docs/
+dashboard/
+learning_scratch/
+scripts/
+results/
+
+# Data: ignore everything under data/, then re-include ONLY the 4 artifacts the
+# Dockerfile COPYs. Uses the canonical per-level whitelist pattern (re-include
+# each parent dir before descending) so nested files survive the exclude.
+data/*
+!data/processed/
+data/processed/*
+!data/processed/graph/
+!data/processed/paysim_200k_features.parquet
+data/processed/graph/*
+!data/processed/graph/hetero_data.pt
+!data/processed/graph/hetero_gat_best.pt
+!data/processed/graph/account_id_map.parquet

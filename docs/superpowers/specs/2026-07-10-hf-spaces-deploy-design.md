@@ -1,8 +1,19 @@
 # FraudGuard — Hugging Face Spaces deployment (design)
 
 **Date:** 2026-07-10
-**Status:** approved (brainstorming) → pending implementation plan
-**Milestone(s):** 7.1 (API Space), 7.2 (Dashboard Space)
+**Status:** approved (brainstorming) → **API host superseded, see Addendum below**
+**Milestone(s):** 7.1 (API deploy), 7.2 (Dashboard deploy)
+
+> **Addendum (2026-07-10) — API host pivoted HF Docker Space → Google Cloud Run.**
+> During execution, `create_repo(space_sdk="docker")` returned **402 Payment
+> Required**: Hugging Face no longer hosts Docker (or Gradio) Spaces on the free
+> tier — it now requires PRO (~$9/mo). The torch+graph API is inherently a
+> Docker service, so the "free HF Space" assumption is void. User chose
+> **Google Cloud Run** (Docker-native, scale-to-zero, free tier covers demo
+> traffic). See the "Cloud Run addendum" at the end of this doc for the revised
+> API design; the HF-Space-specific artifacts (`deploy/hf-api/`,
+> `sync_spaces.sh`) were removed. The Streamlit dashboard host (7.2) is
+> re-decided when 7.2 is planned.
 
 ## Goal
 
@@ -102,6 +113,42 @@ the deployment end-to-end.
 An HF account plus a **write token** (`huggingface-cli login`, or a token
 supplied to the session). Needed to create the two Spaces and push. Flagged at
 the exact step in the plan; no deploy action taken until it is available.
+
+## Cloud Run addendum (revised API design — supersedes the API Space section)
+
+The **same verified Docker image** is deployed to **Google Cloud Run** instead
+of an HF Docker Space. Everything else (the Dockerfile, `requirements-serving.txt`,
+the 4 model artifacts) is unchanged.
+
+**Deploy artifacts (replace `deploy/hf-api/` + `sync_spaces.sh`):**
+- `.gcloudignore` — controls the Cloud Build upload. Its presence makes gcloud
+  ignore `.gitignore`, so it explicitly whitelists the 4 gitignored model
+  artifacts and excludes everything heavy (raw CSV, venv, docs, tests). Verified
+  with `gcloud meta list-files-for-upload`: 35 MB upload, 4 artifacts, no raw CSV.
+- `deploy/gcp/deploy.sh <PROJECT_ID> [REGION]` — enables the required APIs
+  (run, cloudbuild, artifactregistry) and runs `gcloud run deploy --source .`
+  with the Cloud-Run-specific settings below.
+
+**Cloud Run settings and why:**
+- `--port 8000` — Cloud Run routes to the container's port 8000; the verified
+  image is unchanged (no `$PORT` edit needed).
+- `--memory 2Gi` — measured peak RSS ~700 MB for the model graph, plus each
+  request allocates a fresh graph copy during the forward pass.
+- `--concurrency 1` — `score()` is read-only on `self.data` (builds a fresh
+  `aug` graph via `torch.cat`), so it is concurrency-safe; concurrency is capped
+  at 1 anyway to bound per-request memory at 2Gi.
+- `--min-instances 0` — scale to zero → $0 when idle; ~15 s cold start while the
+  model loads (matches the local ~12 s startup).
+- `--allow-unauthenticated` — public demo endpoint.
+
+**Prerequisite (user-provided):** a GCP project with **billing enabled**, and
+`gcloud auth login` + `gcloud config set project <id>`. Cloud Build /
+Artifact Registry / Cloud Run require billing even though demo traffic stays in
+the free tier.
+
+**Verification (revised Task 5):** run `deploy/gcp/deploy.sh`, capture the
+`*.run.app` URL, then curl live `/health` (val PR-AUC 0.5127) and both `/score`
+presets (fraud-like ≈ 0.989, benign ≈ 0.000008).
 
 ## Out of scope
 
